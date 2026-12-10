@@ -1,4 +1,4 @@
-# NAYO7SEE
+.# NAYO7SEE
 
 Website 3D sci-fi satu halaman. File utama: `nayos7see.html`. Folder `assets/` berisi aset dari paket NAYO7SEE_Assets.
 
