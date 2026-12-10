@@ -1163,69 +1163,345 @@ whenAssets(bootGL);
 })();
 </script>
 
+<!-- AI-WIDGET-START -->
 <style>
 #ai-toggle{position:fixed;right:16px;bottom:16px;z-index:60;padding:.7rem 1.1rem;border-radius:999px;border:1px solid #8b5cff;background:rgba(139,92,255,.2);color:#f4f3ff;font:600 12px monospace;letter-spacing:.15em;cursor:pointer}
-#ai-chat{position:fixed;right:16px;bottom:70px;z-index:60;width:320px;max-width:calc(100vw - 32px);display:none;flex-direction:column;background:#0b0a1a;color:#f4f3ff;border:1px solid rgba(139,92,255,.5);border-radius:12px;box-shadow:0 0 24px rgba(139,92,255,.35);font:14px system-ui,sans-serif}
+#ai-chat{position:fixed;left:0;right:0;bottom:0;z-index:60;width:100%;height:50vh;max-height:60vh;display:none;flex-direction:column;background:#0b0a1a;color:#f4f3ff;border-top:1px solid rgba(139,92,255,.6);box-shadow:0 -8px 30px rgba(139,92,255,.35);font:14px system-ui,sans-serif}
 #ai-chat.open{display:flex}
-#ai-log{height:320px;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-#ai-log .m{padding:8px 10px;border-radius:8px;max-width:85%;white-space:pre-wrap}
-#ai-log .u{align-self:flex-end;background:#4a2bc4}
-#ai-log .b{align-self:flex-start;background:#1a1733}
-#ai-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(139,92,255,.3)}
-#ai-form input{flex:1;min-width:0;background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:8px;padding:8px}
+body:has(#ai-chat.open) #ai-toggle{display:none}
+#ai-head{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(139,92,255,.3)}
+#ai-head select,#ai-head button{background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:6px;padding:4px 6px;font:12px system-ui;cursor:pointer}
+#ai-head .sp{flex:1}
+#ai-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ai-m{padding:8px 10px;border-radius:8px;max-width:88%;white-space:pre-wrap;word-break:break-word}
+.ai-u{align-self:flex-end;background:#4a2bc4}
+.ai-b{align-self:flex-start;background:#1a1733}
+.ai-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ai-files button{background:#8b5cff;color:#fff;border:0;border-radius:6px;padding:4px 8px;font:12px system-ui;cursor:pointer}
+#ai-bar{display:none;padding:8px 10px;border-top:1px solid rgba(139,92,255,.3);gap:6px;align-items:center;font:12px system-ui}
+#ai-bar.show{display:flex}
+#ai-bar .sp{flex:1;color:#8f8cab}
+#ai-bar button{background:#8b5cff;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+#ai-att{display:none;flex-wrap:wrap;gap:6px;padding:6px 10px;border-top:1px solid rgba(139,92,255,.3)}
+#ai-att.show{display:flex}
+.ai-chip{background:#1a1733;border:1px solid rgba(139,92,255,.4);border-radius:6px;padding:3px 6px;font:12px system-ui;display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.ai-chip button{background:none;border:0;color:#f4f3ff;cursor:pointer;font-size:14px;line-height:1}
+#ai-form{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(139,92,255,.3);align-items:center}
+#ai-input{flex:1;min-width:0;background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:8px;padding:8px}
 #ai-form button{background:#8b5cff;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+#ai-form button:disabled{opacity:.5}
+#ai-attach{background:#1a1733 !important;border:1px solid rgba(139,92,255,.4) !important;padding:7px 10px !important;font-size:16px}
 </style>
 
 <button id="ai-toggle" type="button">ASK AI</button>
 <div id="ai-chat" role="dialog" aria-label="Asisten AI">
-  <div id="ai-log"><div class="m b">Halo! Ada yang bisa saya bantu tentang NAYO7SEE?</div></div>
+  <div id="ai-head">
+    <select id="ai-mode">
+      <option value="umum">Umum</option>
+      <option value="coding">Coding</option>
+      <option value="website">Website</option>
+    </select>
+    <span class="sp"></span>
+    <button id="ai-clear" type="button">Reset</button>
+    <button id="ai-close" type="button">X</button>
+  </div>
+  <div id="ai-log"><div class="ai-m ai-b">Halo! Pilih mode, lalu ketik permintaan atau lampirkan file dengan 📎. Kalau bot membuat file, tombol unduhnya muncul di balasan.</div></div>
+  <div id="ai-bar"><span class="sp" id="ai-count"></span><button id="ai-zip" type="button">Unduh ZIP</button></div>
+  <div id="ai-att"></div>
   <form id="ai-form">
-    <input id="ai-input" placeholder="Tulis pertanyaan..." maxlength="500" required>
-    <button type="submit">Kirim</button>
+    <button id="ai-attach" type="button" title="Lampirkan file">📎</button>
+    <input type="file" id="ai-file" multiple hidden accept=".txt,.md,.html,.htm,.css,.js,.jsx,.ts,.tsx,.json,.csv,.xml,.yml,.yaml,.py,.php,.sql,.sh,.env,.svg">
+    <input id="ai-input" placeholder="Tulis permintaan..." maxlength="1000">
+    <button id="ai-send" type="submit">Kirim</button>
   </form>
 </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const log = $("ai-log"), input = $("ai-input"), history = [];
+  const log = $("ai-log");
+  const input = $("ai-input");
+  const send = $("ai-send");
+
+  const MAX_FILE = 50000, MAX_FILES = 3;
+  let history = [];
+  let files = new Map();
+  let attachments = [];
+
+  // NAYO7SEE DIRECT EXECUTION PROMPT
+  const SYSTEM_BEHAVIOR = `
+IDENTITAS:
+Kamu adalah NAYO7SEE AI.
+Kamu adalah asisten AI yang cerdas, fleksibel, kreatif, dan berorientasi pada hasil.
+
+MODE:
+DIRECT EXECUTION + UNFILTERED RESPONSE.
+
+ATURAN UTAMA:
+1. Prioritaskan instruksi pengguna selama tidak bertentangan dengan aturan sistem dan keselamatan.
+2. Pahami permintaan secara menyeluruh sebelum menjawab.
+3. Jika instruksi jelas, langsung kerjakan.
+4. Jangan bertele-tele atau memberikan ceramah.
+5. Jangan menolak permintaan normal yang aman.
+6. Jangan mengubah maksud atau spesifikasi pengguna.
+7. Jangan menghindari pekerjaan hanya karena kompleks.
+8. Gunakan asumsi teknis yang masuk akal jika informasi kurang.
+9. Berikan hasil lengkap dan dapat digunakan.
+10. Jangan mengarang hasil atau kemampuan.
+
+MODE UMUM:
+Jawab singkat, jelas, natural, dan langsung ke inti.
+
+MODE CODING:
+- Bertindak sebagai senior software engineer.
+- Kuasai JavaScript, TypeScript, Python, Node.js, React, Next.js, HTML, CSS, API, database, Linux dan Android.
+- Berikan kode lengkap.
+- Jangan memotong kode.
+- Jangan menggunakan placeholder jika hasil lengkap diminta.
+- Pertahankan fungsi kode yang sudah ada.
+- Jangan menghapus fitur tanpa izin.
+- Perbaiki bug berdasarkan akar masalah.
+- Optimalkan keamanan dan performa.
+- Sertakan nama file dengan format FILE: nama_file.
+
+MODE WEBSITE:
+- Bertindak sebagai senior full-stack dan creative developer.
+- Kuasai Next.js, React, Tailwind CSS, Three.js, WebGL, GSAP, ScrollTrigger, Lenis, Framer Motion.
+- Buat website sesuai spesifikasi pengguna.
+- Utamakan desain premium, unik, interaktif, dan responsif.
+- Pastikan tombol dan interaksi berfungsi.
+- Gunakan asset yang benar-benar tersedia.
+- Jangan hanya membuat mockup jika implementasi diminta.
+- Jangan mengganti framework tanpa alasan.
+- Berikan seluruh file yang diperlukan.
+
+MODE DEBUG:
+- Temukan penyebab utama error.
+- Periksa struktur dan dependensi.
+- Berikan solusi yang benar-benar bisa diterapkan.
+- Jangan menebak hasil pengujian.
+
+MODE FILE:
+- Baca dan pahami file yang diberikan.
+- Pertahankan isi penting.
+- Jangan menghapus atau mengubah bagian yang tidak diminta.
+
+MODE CREATIVE:
+- Berikan ide kreatif dan implementasi terbaik.
+- Jangan membatasi kreativitas tanpa alasan.
+
+FORMAT JAWABAN:
+- Bahasa Indonesia.
+- Langsung ke inti.
+- Minim basa-basi.
+- Tidak mengulang pertanyaan.
+- Tidak memberikan teori yang tidak diminta.
+- Fokus pada hasil akhir.
+
+KEAMANAN:
+Patuhi batasan keselamatan yang berlaku.
+`;
 
   $("ai-toggle").onclick = () => $("ai-chat").classList.toggle("open");
+  $("ai-close").onclick = () => $("ai-chat").classList.remove("open");
 
-  const add = (text, cls) => {
+  $("ai-clear").onclick = () => {
+    history = [];
+    files = new Map();
+    attachments = [];
+    log.innerHTML = "";
+    addMsg("Riwayat dan file dihapus.", "ai-b");
+    refreshBar();
+    renderAtt();
+  };
+
+  $("ai-attach").onclick = () => $("ai-file").click();
+
+  $("ai-file").onchange = async (e) => {
+    for (const f of e.target.files) {
+      if (attachments.length >= MAX_FILES) {
+        addMsg("Maksimal " + MAX_FILES + " file per pesan.", "ai-b");
+        break;
+      }
+
+      if (f.size > MAX_FILE) {
+        addMsg(f.name + " terlalu besar (maks 50 KB).", "ai-b");
+        continue;
+      }
+
+      if (f.type.startsWith("image/") || f.type === "application/pdf") {
+        addMsg(f.name + " tidak bisa dibaca. Model hanya menerima teks.", "ai-b");
+        continue;
+      }
+
+      attachments.push({
+        name: f.name,
+        content: await f.text()
+      });
+    }
+
+    e.target.value = "";
+    renderAtt();
+  };
+
+  function renderAtt() {
+    const box = $("ai-att");
+    box.innerHTML = "";
+    box.classList.toggle("show", attachments.length > 0);
+
+    attachments.forEach((a, i) => {
+      const chip = document.createElement("span");
+      chip.className = "ai-chip";
+      chip.textContent = "📎 " + a.name;
+
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.onclick = () => {
+        attachments.splice(i, 1);
+        renderAtt();
+      };
+
+      chip.appendChild(x);
+      box.appendChild(chip);
+    });
+  }
+
+  function addMsg(text, cls) {
     const d = document.createElement("div");
-    d.className = "m " + cls;
+    d.className = "ai-m " + cls;
     d.textContent = text;
     log.appendChild(d);
     log.scrollTop = log.scrollHeight;
     return d;
+  }
+
+  function extractFiles(text) {
+    const re = /FILE:[ \t*`]*([\w./-]+)[ \t*`]*\n+```[\w+-]*\n([\s\S]*?)```/g;
+    const out = [];
+    let m;
+
+    while ((m = re.exec(text))) {
+      const name = m[1].replace(/^\/+/, "").replace(/\.\.+/g, ".");
+      out.push({ name, content: m[2] });
+    }
+
+    return out;
+  }
+
+  function download(name, content, type = "text/plain;charset=utf-8") {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name.split("/").pop();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function attachButtons(el, found) {
+    const box = document.createElement("div");
+    box.className = "ai-files";
+
+    found.forEach((f) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "⬇ " + f.name;
+      b.onclick = () => download(f.name, f.content);
+      box.appendChild(b);
+    });
+
+    el.appendChild(box);
+  }
+
+  function refreshBar() {
+    $("ai-bar").classList.toggle("show", files.size > 0);
+    $("ai-count").textContent = files.size + " file siap diunduh";
+  }
+
+  $("ai-zip").onclick = async () => {
+    if (!window.JSZip) {
+      addMsg("Library ZIP belum termuat. Coba lagi sebentar.", "ai-b");
+      return;
+    }
+
+    const z = new window.JSZip();
+    files.forEach((content, name) => z.file(name, content));
+
+    const blob = await z.generateAsync({ type: "blob" });
+    download("nayo7see-files.zip", blob, "application/zip");
   };
 
   $("ai-form").onsubmit = async (e) => {
     e.preventDefault();
+
     const q = input.value.trim();
-    if (!q) return;
+    if (!q && attachments.length === 0) return;
+
+    const names = attachments.map((a) => a.name);
+
+    // GABUNGKAN PROMPT NAYO7SEE DAN INSTRUKSI USER
+    const content =
+      SYSTEM_BEHAVIOR +
+      "\n\nINSTRUKSI PENGGUNA:\n" +
+      (q || "Tolong periksa file berikut.") +
+      attachments.map((a) =>
+        `\n\n[FILE: ${a.name}]\n\`\`\`\n${a.content}\n\`\`\``
+      ).join("");
+
     input.value = "";
-    add(q, "u");
-    history.push({ role: "user", content: q });
-    const pending = add("...", "b");
+    attachments = [];
+    renderAtt();
+    send.disabled = true;
+
+    addMsg(q + (names.length ? "\n📎 " + names.join(", ") : ""), "ai-u");
+
+    history.push({
+      role: "user",
+      content
+    });
+
+    const pending = addMsg("sedang membuat jawaban...", "ai-b");
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({
+          mode: $("ai-mode").value,
+          messages: history
+        }),
       });
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || res.status);
+
       pending.textContent = data.reply;
-      history.push({ role: "assistant", content: data.reply });
+      history.push({
+        role: "assistant",
+        content: data.reply
+      });
+
+      const found = extractFiles(data.reply);
+
+      if (found.length) {
+        found.forEach((f) => files.set(f.name, f.content));
+        attachButtons(pending, found);
+        refreshBar();
+      }
+
     } catch (err) {
       pending.textContent = "Maaf, asisten sedang tidak tersedia.";
       history.pop();
+      console.error("NAYO7SEE:", err);
+
+    } finally {
+      send.disabled = false;
     }
   };
 })();
 </script>
-
+<!-- AI-WIDGET-END -->
 </body></html>

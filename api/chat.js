@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
 
   const messages = body.messages.slice(-10).map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
-    content: String(m.content).slice(0, 8000),
+    content: String(m.content).slice(0, 30000),
   }));
 
   try {
