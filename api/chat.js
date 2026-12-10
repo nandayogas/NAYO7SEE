@@ -19,23 +19,32 @@ module.exports = async (req, res) => {
   }));
 
   try {
-    const r = await fetch(`${process.env.OLLAMA_URL}/api/chat`, {
+    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
+        "X-Title": "NAYO7SEE",
+      },
       body: JSON.stringify({
-        model: process.env.OLLAMA_MODEL || "qwen2.5-coder:1.5b",
-        stream: false,
+        model: process.env.AI_MODEL || "nvidia/nemotron-3-ultra-550b-a55b:free",
         messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+        max_tokens: 1000,
       }),
       signal: AbortSignal.timeout(25000),
     });
 
-    if (!r.ok) throw new Error(`Ollama status ${r.status}`);
+    if (!r.ok) {
+      const detail = await r.text();
+      console.error("OpenRouter error:", r.status, detail);
+      return res.status(502).json({ error: "AI tidak merespons" });
+    }
 
     const data = await r.json();
-    return res.status(200).json({ reply: data.message?.content ?? "" });
+    const reply = data.choices?.[0]?.message?.content ?? "";
+    return res.status(200).json({ reply });
   } catch (err) {
     console.error(err);
-    return res.status(502).json({ error: "Ollama tidak merespons" });
+    return res.status(502).json({ error: "AI tidak merespons" });
   }
 };
