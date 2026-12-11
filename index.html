@@ -1166,19 +1166,27 @@ whenAssets(bootGL);
 <!-- AI-WIDGET-START -->
 <style>
 #ai-toggle{position:fixed;right:16px;bottom:16px;z-index:60;padding:.7rem 1.1rem;border-radius:999px;border:1px solid #8b5cff;background:rgba(139,92,255,.2);color:#f4f3ff;font:600 12px monospace;letter-spacing:.15em;cursor:pointer}
+body:has(#ai-chat.open) #ai-toggle{display:none}
 #ai-chat{position:fixed;left:0;right:0;bottom:0;z-index:60;width:100%;height:50vh;max-height:60vh;display:none;flex-direction:column;background:#0b0a1a;color:#f4f3ff;border-top:1px solid rgba(139,92,255,.6);box-shadow:0 -8px 30px rgba(139,92,255,.35);font:14px system-ui,sans-serif}
 #ai-chat.open{display:flex}
-body:has(#ai-chat.open) #ai-toggle{display:none}
 #ai-head{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(139,92,255,.3)}
-#ai-head select,#ai-head button{background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:6px;padding:4px 6px;font:12px system-ui;cursor:pointer}
-#ai-head .sp{flex:1}
+#ai-head select,#ai-head button{background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:6px;padding:4px 8px;font:12px system-ui;cursor:pointer}
+#ai-head .sp{flex:1;font:600 12px monospace;color:#8f8cab;letter-spacing:.1em}
 #ai-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .ai-m{padding:8px 10px;border-radius:8px;max-width:88%;white-space:pre-wrap;word-break:break-word}
 .ai-u{align-self:flex-end;background:#4a2bc4}
 .ai-b{align-self:flex-start;background:#1a1733}
+.ai-e{align-self:flex-start;background:#3a1420;color:#ffb3c1}
 .ai-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .ai-files button{background:#8b5cff;color:#fff;border:0;border-radius:6px;padding:4px 8px;font:12px system-ui;cursor:pointer}
-#ai-bar{display:none;padding:8px 10px;border-top:1px solid rgba(139,92,255,.3);gap:6px;align-items:center;font:12px system-ui}
+.ai-cursor{color:#8b5cff}
+.dots{display:inline-flex;gap:4px;vertical-align:middle}
+.dots i{width:6px;height:6px;border-radius:50%;background:#8b5cff;animation:ai-bounce 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+.ai-tm{font:11px monospace;color:#8f8cab;margin-left:6px}
+@keyframes ai-bounce{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+#ai-bar{display:none;padding:6px 10px;border-top:1px solid rgba(139,92,255,.3);gap:6px;align-items:center;font:12px system-ui}
 #ai-bar.show{display:flex}
 #ai-bar .sp{flex:1;color:#8f8cab}
 #ai-bar button{background:#8b5cff;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
@@ -1190,6 +1198,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
 #ai-input{flex:1;min-width:0;background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:8px;padding:8px}
 #ai-form button{background:#8b5cff;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
 #ai-form button:disabled{opacity:.5}
+#ai-send.stop{background:#c0392b !important}
 #ai-attach{background:#1a1733 !important;border:1px solid rgba(139,92,255,.4) !important;padding:7px 10px !important;font-size:16px}
 </style>
 
@@ -1201,175 +1210,37 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
       <option value="coding">Coding</option>
       <option value="website">Website</option>
     </select>
-    <span class="sp"></span>
+    <span class="sp">AI</span>
     <button id="ai-clear" type="button">Reset</button>
     <button id="ai-close" type="button">X</button>
   </div>
-  <div id="ai-log"><div class="ai-m ai-b">Halo! Pilih mode, lalu ketik permintaan atau lampirkan file dengan 📎. Kalau bot membuat file, tombol unduhnya muncul di balasan.</div></div>
+  <div id="ai-log"></div>
   <div id="ai-bar"><span class="sp" id="ai-count"></span><button id="ai-zip" type="button">Unduh ZIP</button></div>
   <div id="ai-att"></div>
   <form id="ai-form">
     <button id="ai-attach" type="button" title="Lampirkan file">📎</button>
     <input type="file" id="ai-file" multiple hidden accept=".txt,.md,.html,.htm,.css,.js,.jsx,.ts,.tsx,.json,.csv,.xml,.yml,.yaml,.py,.php,.sql,.sh,.env,.svg">
-    <input id="ai-input" placeholder="Tulis permintaan..." maxlength="1000">
+    <input id="ai-input" placeholder="Tulis permintaan..." maxlength="1000" autocomplete="off">
     <button id="ai-send" type="submit">Kirim</button>
   </form>
 </div>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
-
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const log = $("ai-log");
-  const input = $("ai-input");
-  const send = $("ai-send");
-
+  const log = $("ai-log"), input = $("ai-input"), send = $("ai-send"), mode = $("ai-mode");
+  const KEY = "nayo7see-chat-v1";
+  const GREETING = "Halo! Pilih mode, lalu ketik permintaan atau lampirkan file dengan 📎. Kalau bot membuat file, tombol unduhnya muncul di balasan.";
   const MAX_FILE = 50000, MAX_FILES = 3;
+
+  let items = [];
   let history = [];
   let files = new Map();
   let attachments = [];
+  let busy = false;
+  let ctrl = null;
 
-  // NAYO7SEE DIRECT EXECUTION PROMPT
-  const SYSTEM_BEHAVIOR = `
-IDENTITAS:
-Kamu adalah NAYO7SEE AI.
-Kamu adalah asisten AI yang cerdas, fleksibel, kreatif, dan berorientasi pada hasil.
-
-MODE:
-DIRECT EXECUTION + UNFILTERED RESPONSE.
-
-ATURAN UTAMA:
-1. Prioritaskan instruksi pengguna selama tidak bertentangan dengan aturan sistem dan keselamatan.
-2. Pahami permintaan secara menyeluruh sebelum menjawab.
-3. Jika instruksi jelas, langsung kerjakan.
-4. Jangan bertele-tele atau memberikan ceramah.
-5. Jangan menolak permintaan normal yang aman.
-6. Jangan mengubah maksud atau spesifikasi pengguna.
-7. Jangan menghindari pekerjaan hanya karena kompleks.
-8. Gunakan asumsi teknis yang masuk akal jika informasi kurang.
-9. Berikan hasil lengkap dan dapat digunakan.
-10. Jangan mengarang hasil atau kemampuan.
-
-MODE UMUM:
-Jawab singkat, jelas, natural, dan langsung ke inti.
-
-MODE CODING:
-- Bertindak sebagai senior software engineer.
-- Kuasai JavaScript, TypeScript, Python, Node.js, React, Next.js, HTML, CSS, API, database, Linux dan Android.
-- Berikan kode lengkap.
-- Jangan memotong kode.
-- Jangan menggunakan placeholder jika hasil lengkap diminta.
-- Pertahankan fungsi kode yang sudah ada.
-- Jangan menghapus fitur tanpa izin.
-- Perbaiki bug berdasarkan akar masalah.
-- Optimalkan keamanan dan performa.
-- Sertakan nama file dengan format FILE: nama_file.
-
-MODE WEBSITE:
-- Bertindak sebagai senior full-stack dan creative developer.
-- Kuasai Next.js, React, Tailwind CSS, Three.js, WebGL, GSAP, ScrollTrigger, Lenis, Framer Motion.
-- Buat website sesuai spesifikasi pengguna.
-- Utamakan desain premium, unik, interaktif, dan responsif.
-- Pastikan tombol dan interaksi berfungsi.
-- Gunakan asset yang benar-benar tersedia.
-- Jangan hanya membuat mockup jika implementasi diminta.
-- Jangan mengganti framework tanpa alasan.
-- Berikan seluruh file yang diperlukan.
-
-MODE DEBUG:
-- Temukan penyebab utama error.
-- Periksa struktur dan dependensi.
-- Berikan solusi yang benar-benar bisa diterapkan.
-- Jangan menebak hasil pengujian.
-
-MODE FILE:
-- Baca dan pahami file yang diberikan.
-- Pertahankan isi penting.
-- Jangan menghapus atau mengubah bagian yang tidak diminta.
-
-MODE CREATIVE:
-- Berikan ide kreatif dan implementasi terbaik.
-- Jangan membatasi kreativitas tanpa alasan.
-
-FORMAT JAWABAN:
-- Bahasa Indonesia.
-- Langsung ke inti.
-- Minim basa-basi.
-- Tidak mengulang pertanyaan.
-- Tidak memberikan teori yang tidak diminta.
-- Fokus pada hasil akhir.
-
-KEAMANAN:
-Patuhi batasan keselamatan yang berlaku.
-`;
-
-  $("ai-toggle").onclick = () => $("ai-chat").classList.toggle("open");
-  $("ai-close").onclick = () => $("ai-chat").classList.remove("open");
-
-  $("ai-clear").onclick = () => {
-    history = [];
-    files = new Map();
-    attachments = [];
-    log.innerHTML = "";
-    addMsg("Riwayat dan file dihapus.", "ai-b");
-    refreshBar();
-    renderAtt();
-  };
-
-  $("ai-attach").onclick = () => $("ai-file").click();
-
-  $("ai-file").onchange = async (e) => {
-    for (const f of e.target.files) {
-      if (attachments.length >= MAX_FILES) {
-        addMsg("Maksimal " + MAX_FILES + " file per pesan.", "ai-b");
-        break;
-      }
-
-      if (f.size > MAX_FILE) {
-        addMsg(f.name + " terlalu besar (maks 50 KB).", "ai-b");
-        continue;
-      }
-
-      if (f.type.startsWith("image/") || f.type === "application/pdf") {
-        addMsg(f.name + " tidak bisa dibaca. Model hanya menerima teks.", "ai-b");
-        continue;
-      }
-
-      attachments.push({
-        name: f.name,
-        content: await f.text()
-      });
-    }
-
-    e.target.value = "";
-    renderAtt();
-  };
-
-  function renderAtt() {
-    const box = $("ai-att");
-    box.innerHTML = "";
-    box.classList.toggle("show", attachments.length > 0);
-
-    attachments.forEach((a, i) => {
-      const chip = document.createElement("span");
-      chip.className = "ai-chip";
-      chip.textContent = "📎 " + a.name;
-
-      const x = document.createElement("button");
-      x.type = "button";
-      x.textContent = "×";
-      x.onclick = () => {
-        attachments.splice(i, 1);
-        renderAtt();
-      };
-
-      chip.appendChild(x);
-      box.appendChild(chip);
-    });
-  }
-
-  function addMsg(text, cls) {
+  function show(text, cls) {
     const d = document.createElement("div");
     d.className = "ai-m " + cls;
     d.textContent = text;
@@ -1378,16 +1249,28 @@ Patuhi batasan keselamatan yang berlaku.
     return d;
   }
 
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        mode: mode.value,
+        items: items.slice(-40),
+        history: history.slice(-20).map((m) => ({ role: m.role, content: String(m.content).slice(0, 8000) })),
+      }));
+    } catch (e) {}
+  }
+
+  function record(text, cls, found) {
+    items.push({ text, cls, files: found || [] });
+    save();
+  }
+
   function extractFiles(text) {
     const re = /FILE:[ \t*`]*([\w./-]+)[ \t*`]*\n+```[\w+-]*\n([\s\S]*?)```/g;
     const out = [];
     let m;
-
     while ((m = re.exec(text))) {
-      const name = m[1].replace(/^\/+/, "").replace(/\.\.+/g, ".");
-      out.push({ name, content: m[2] });
+      out.push({ name: m[1].replace(/^\/+/, "").replace(/\.\.+/g, "."), content: m[2] });
     }
-
     return out;
   }
 
@@ -1404,7 +1287,6 @@ Patuhi batasan keselamatan yang berlaku.
   function attachButtons(el, found) {
     const box = document.createElement("div");
     box.className = "ai-files";
-
     found.forEach((f) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -1412,7 +1294,6 @@ Patuhi batasan keselamatan yang berlaku.
       b.onclick = () => download(f.name, f.content);
       box.appendChild(b);
     });
-
     el.appendChild(box);
   }
 
@@ -1421,87 +1302,189 @@ Patuhi batasan keselamatan yang berlaku.
     $("ai-count").textContent = files.size + " file siap diunduh";
   }
 
+  function renderAtt() {
+    const box = $("ai-att");
+    box.innerHTML = "";
+    box.classList.toggle("show", attachments.length > 0);
+    attachments.forEach((a, i) => {
+      const chip = document.createElement("span");
+      chip.className = "ai-chip";
+      chip.textContent = "📎 " + a.name;
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.onclick = () => { attachments.splice(i, 1); renderAtt(); };
+      chip.appendChild(x);
+      box.appendChild(chip);
+    });
+  }
+
+  function restore() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (!d || !Array.isArray(d.items) || !d.items.length) return false;
+      mode.value = d.mode || "umum";
+      history = Array.isArray(d.history) ? d.history : [];
+      items = d.items;
+      items.forEach((it) => {
+        const el = show(it.text, it.cls);
+        if (it.files && it.files.length) {
+          attachButtons(el, it.files);
+          it.files.forEach((f) => files.set(f.name, f.content));
+        }
+      });
+      refreshBar();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function resetAll() {
+    items = [];
+    history = [];
+    files = new Map();
+    attachments = [];
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    log.innerHTML = "";
+    show(GREETING, "ai-b");
+    refreshBar();
+    renderAtt();
+  }
+
+  $("ai-toggle").onclick = () => $("ai-chat").classList.toggle("open");
+  $("ai-close").onclick = () => $("ai-chat").classList.remove("open");
+  $("ai-clear").onclick = resetAll;
+  mode.onchange = save;
+
+  $("ai-attach").onclick = () => $("ai-file").click();
+  $("ai-file").onchange = async (e) => {
+    for (const f of e.target.files) {
+      if (attachments.length >= MAX_FILES) {
+        show("Maksimal " + MAX_FILES + " file per pesan.", "ai-b");
+        break;
+      }
+      if (f.size > MAX_FILE) {
+        show(f.name + " terlalu besar (maks 50 KB).", "ai-b");
+        continue;
+      }
+      if (f.type.startsWith("image/") || f.type === "application/pdf") {
+        show(f.name + " tidak bisa dibaca. Model hanya menerima teks.", "ai-b");
+        continue;
+      }
+      attachments.push({ name: f.name, content: await f.text() });
+    }
+    e.target.value = "";
+    renderAtt();
+  };
+
   $("ai-zip").onclick = async () => {
     if (!window.JSZip) {
-      addMsg("Library ZIP belum termuat. Coba lagi sebentar.", "ai-b");
+      show("Library ZIP belum termuat. Coba lagi sebentar.", "ai-b");
       return;
     }
-
     const z = new window.JSZip();
     files.forEach((content, name) => z.file(name, content));
-
     const blob = await z.generateAsync({ type: "blob" });
     download("nayo7see-files.zip", blob, "application/zip");
   };
 
   $("ai-form").onsubmit = async (e) => {
     e.preventDefault();
-
+    if (busy) { if (ctrl) ctrl.abort(); return; }
     const q = input.value.trim();
     if (!q && attachments.length === 0) return;
 
     const names = attachments.map((a) => a.name);
-
-    // GABUNGKAN PROMPT NAYO7SEE DAN INSTRUKSI USER
-    const content =
-      SYSTEM_BEHAVIOR +
-      "\n\nINSTRUKSI PENGGUNA:\n" +
+    const payload =
       (q || "Tolong periksa file berikut.") +
-      attachments.map((a) =>
-        `\n\n[FILE: ${a.name}]\n\`\`\`\n${a.content}\n\`\`\``
-      ).join("");
+      attachments.map((a) => "\n\n[FILE: " + a.name + "]\n```\n" + a.content + "\n```").join("");
+    const shown = (q || "(tanpa teks)") + (names.length ? "\n📎 " + names.join(", ") : "");
 
     input.value = "";
     attachments = [];
     renderAtt();
-    send.disabled = true;
+    busy = true;
+    ctrl = new AbortController();
+    send.textContent = "Stop";
+    send.classList.add("stop");
 
-    addMsg(q + (names.length ? "\n📎 " + names.join(", ") : ""), "ai-u");
+    show(shown, "ai-u");
+    record(shown, "ai-u");
+    history.push({ role: "user", content: payload });
 
-    history.push({
-      role: "user",
-      content
-    });
+    const bubble = show("", "ai-b");
+    bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span class="ai-tm"></span>';
+    const tm = bubble.querySelector(".ai-tm");
+    const t0 = Date.now();
+    let stage = names.length ? "membaca " + names.length + " file..." : "menghubungi AI...";
+    const tick = () => { tm.textContent = stage + " " + Math.floor((Date.now() - t0) / 1000) + " dtk"; };
+    tick();
+    const timer = setInterval(tick, 1000);
 
-    const pending = addMsg("sedang membuat jawaban...", "ai-b");
-
+    let full = "";
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: $("ai-mode").value,
-          messages: history
-        }),
+        body: JSON.stringify({ mode: mode.value, messages: history }),
+        signal: ctrl.signal,
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || res.status);
-
-      pending.textContent = data.reply;
-      history.push({
-        role: "assistant",
-        content: data.reply
-      });
-
-      const found = extractFiles(data.reply);
-
-      if (found.length) {
-        found.forEach((f) => files.set(f.name, f.content));
-        attachButtons(pending, found);
-        refreshBar();
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || "HTTP " + res.status);
       }
 
-    } catch (err) {
-      pending.textContent = "Maaf, asisten sedang tidak tersedia.";
-      history.pop();
-      console.error("NAYO7SEE:", err);
+      stage = "menulis jawaban...";
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      bubble.textContent = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        full += dec.decode(value, { stream: true });
+        bubble.textContent = full + "▍";
+        log.scrollTop = log.scrollHeight;
+      }
+      full += dec.decode();
+      if (!full.trim()) throw new Error("jawaban kosong");
 
+      bubble.textContent = full;
+      history.push({ role: "assistant", content: full });
+      const found = extractFiles(full);
+      found.forEach((f) => files.set(f.name, f.content));
+      if (found.length) attachButtons(bubble, found);
+      record(full, "ai-b", found);
+      refreshBar();
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        const stopped = full.trim() ? full + "\n\n[dihentikan]" : "[dihentikan]";
+        bubble.className = "ai-m ai-b";
+        bubble.textContent = stopped;
+        if (full.trim()) history.push({ role: "assistant", content: full });
+        else if (history.length && history[history.length - 1].role === "user") history.pop();
+        record(stopped, "ai-b");
+        return;
+      }
+      const msg = "Maaf, asisten sedang tidak tersedia.";
+      bubble.className = "ai-m ai-e";
+      bubble.textContent = msg;
+      record(msg, "ai-e");
+      if (history.length && history[history.length - 1].role === "user") history.pop();
     } finally {
+      clearInterval(timer);
+      busy = false;
+      ctrl = null;
       send.disabled = false;
+      send.textContent = "Kirim";
+      send.classList.remove("stop");
+      save();
     }
   };
+
+  if (!restore()) show(GREETING, "ai-b");
 })();
 </script>
 <!-- AI-WIDGET-END -->
+
 </body></html>

@@ -26,8 +26,9 @@ module.exports = async (req, res) => {
     content: String(m.content).slice(0, 30000),
   }));
 
+  let upstream;
   try {
-    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
@@ -36,23 +37,54 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({
         model: process.env.AI_MODEL || "nvidia/nemotron-3-ultra-550b-a55b:free",
+        stream: true,
         messages: [{ role: "system", content: BASE[mode] + owner }, ...messages],
         max_tokens: 4000,
       }),
       signal: AbortSignal.timeout(55000),
     });
-
-    if (!r.ok) {
-      const detail = await r.text();
-      console.error("OpenRouter error:", r.status, detail);
-      return res.status(502).json({ error: "AI tidak merespons" });
-    }
-
-    const data = await r.json();
-    const reply = data.choices?.[0]?.message?.content ?? "";
-    return res.status(200).json({ reply });
   } catch (err) {
     console.error(err);
     return res.status(502).json({ error: "AI tidak merespons" });
   }
+
+  if (!upstream.ok || !upstream.body) {
+    const detail = await upstream.text().catch(() => "");
+    console.error("OpenRouter error:", upstream.status, detail);
+    return res.status(502).json({ error: "AI tidak merespons" });
+  }
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("X-Accel-Buffering", "no");
+
+  const reader = upstream.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith("data:")) continue;
+        const data = t.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        try {
+          const piece = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (piece) res.write(piece);
+        } catch (e) {
+          // potongan JSON belum lengkap, dilewati
+        }
+      }
+    }
+  } catch (err) {
+    console.error("stream error:", err);
+  }
+  res.end();
 };
