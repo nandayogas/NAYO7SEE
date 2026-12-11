@@ -1167,7 +1167,7 @@ whenAssets(bootGL);
 <style>
 #ai-toggle{position:fixed;right:16px;bottom:16px;z-index:60;padding:.7rem 1.1rem;border-radius:999px;border:1px solid #8b5cff;background:rgba(139,92,255,.2);color:#f4f3ff;font:600 12px monospace;letter-spacing:.15em;cursor:pointer}
 body:has(#ai-chat.open) #ai-toggle{display:none}
-#ai-chat{position:fixed;left:0;right:0;bottom:0;z-index:60;width:100%;height:50vh;max-height:60vh;display:none;flex-direction:column;background:#0b0a1a;color:#f4f3ff;border-top:1px solid rgba(139,92,255,.6);box-shadow:0 -8px 30px rgba(139,92,255,.35);font:14px system-ui,sans-serif}
+#ai-chat{position:fixed;left:0;right:0;bottom:0;z-index:60;width:100%;height:36vh;max-height:300px;display:none;flex-direction:column;background:#0b0a1a;color:#f4f3ff;border-top:1px solid rgba(139,92,255,.6);box-shadow:0 -8px 30px rgba(139,92,255,.35);font:14px system-ui,sans-serif}
 #ai-chat.open{display:flex}
 #ai-head{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid rgba(139,92,255,.3)}
 #ai-head select,#ai-head button{background:#05040c;color:#f4f3ff;border:1px solid rgba(139,92,255,.4);border-radius:6px;padding:4px 8px;font:12px system-ui;cursor:pointer}
@@ -1515,6 +1515,15 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
     }
   };
 
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const lift = () => {
+      const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      $("ai-chat").style.bottom = off + "px";
+    };
+    vv.addEventListener("resize", lift);
+    vv.addEventListener("scroll", lift);
+  }
   renderStats();
   if (!restore()) show(GREETING, "ai-b");
 })();
