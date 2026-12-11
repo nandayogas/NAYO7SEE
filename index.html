@@ -1199,6 +1199,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
 #ai-form button{background:#8b5cff;color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
 #ai-form button:disabled{opacity:.5}
 #ai-send.stop{background:#c0392b !important}
+#ai-stats{padding:6px 10px;font:11px monospace;color:#8f8cab;border-bottom:1px solid rgba(139,92,255,.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ai-attach{background:#1a1733 !important;border:1px solid rgba(139,92,255,.4) !important;padding:7px 10px !important;font-size:16px}
 </style>
 
@@ -1214,6 +1215,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
     <button id="ai-clear" type="button">Reset</button>
     <button id="ai-close" type="button">X</button>
   </div>
+  <div id="ai-stats"></div>
   <div id="ai-log"></div>
   <div id="ai-bar"><span class="sp" id="ai-count"></span><button id="ai-zip" type="button">Unduh ZIP</button></div>
   <div id="ai-att"></div>
@@ -1238,6 +1240,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
   let files = new Map();
   let attachments = [];
   let busy = false;
+  const MARK = "\u0001USAGE:";
   let ctrl = null;
 
   function show(text, cls) {
@@ -1317,6 +1320,29 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
       chip.appendChild(x);
       box.appendChild(chip);
     });
+  }
+
+  function todayKey() { return "nayo7see-stats-" + new Date().toISOString().slice(0, 10); }
+  function getStats() {
+    try { return JSON.parse(localStorage.getItem(todayKey())) || { req: 0, prompt: 0, completion: 0, total: 0, cost: 0 }; }
+    catch (e) { return { req: 0, prompt: 0, completion: 0, total: 0, cost: 0 }; }
+  }
+  function renderStats(last) {
+    const s = getStats();
+    let t = "hari ini: " + s.req + " permintaan · " + s.total.toLocaleString("id-ID") + " token";
+    if (s.cost > 0) t += " · ~$" + s.cost.toFixed(4);
+    if (last) t += " | balasan terakhir: " + (last.total_tokens || 0) + " token";
+    $("ai-stats").textContent = t;
+  }
+  function addStats(u) {
+    const s = getStats();
+    s.req += 1;
+    s.prompt += u.prompt_tokens || 0;
+    s.completion += u.completion_tokens || 0;
+    s.total += u.total_tokens || 0;
+    s.cost += u.cost || 0;
+    try { localStorage.setItem(todayKey(), JSON.stringify(s)); } catch (e) {}
+    renderStats(u);
   }
 
   function restore() {
@@ -1423,6 +1449,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
     const timer = setInterval(tick, 1000);
 
     let full = "";
+    let usage = null;
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -1447,6 +1474,11 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
         log.scrollTop = log.scrollHeight;
       }
       full += dec.decode();
+      const mk = full.lastIndexOf(MARK);
+      if (mk !== -1) {
+        try { usage = JSON.parse(full.slice(mk + MARK.length).replace(/\u0001$/, "")); } catch (e) {}
+        full = full.slice(0, mk).replace(/\s+$/, "");
+      }
       if (!full.trim()) throw new Error("jawaban kosong");
 
       bubble.textContent = full;
@@ -1455,6 +1487,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
       found.forEach((f) => files.set(f.name, f.content));
       if (found.length) attachButtons(bubble, found);
       record(full, "ai-b", found);
+      if (usage) addStats(usage);
       refreshBar();
     } catch (err) {
       if (err && err.name === "AbortError") {
@@ -1482,6 +1515,7 @@ body:has(#ai-chat.open) #ai-toggle{display:none}
     }
   };
 
+  renderStats();
   if (!restore()) show(GREETING, "ai-b");
 })();
 </script>

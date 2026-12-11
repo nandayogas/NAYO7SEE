@@ -38,6 +38,7 @@ module.exports = async (req, res) => {
       body: JSON.stringify({
         model: process.env.AI_MODEL || "nvidia/nemotron-3-ultra-550b-a55b:free",
         stream: true,
+        stream_options: { include_usage: true },
         messages: [{ role: "system", content: BASE[mode] + owner }, ...messages],
         max_tokens: 4000,
       }),
@@ -59,6 +60,7 @@ module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("X-Accel-Buffering", "no");
 
+  let usage = null;
   const reader = upstream.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -76,7 +78,9 @@ module.exports = async (req, res) => {
         const data = t.slice(5).trim();
         if (!data || data === "[DONE]") continue;
         try {
-          const piece = JSON.parse(data).choices?.[0]?.delta?.content;
+          const obj = JSON.parse(data);
+          if (obj.usage) usage = obj.usage;
+          const piece = obj.choices?.[0]?.delta?.content;
           if (piece) res.write(piece);
         } catch (e) {
           // potongan JSON belum lengkap, dilewati
@@ -86,5 +90,6 @@ module.exports = async (req, res) => {
   } catch (err) {
     console.error("stream error:", err);
   }
+  if (usage) res.write("\u0001USAGE:" + JSON.stringify(usage) + "\u0001");
   res.end();
 };
