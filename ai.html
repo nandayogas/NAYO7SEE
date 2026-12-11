@@ -103,11 +103,14 @@ form{display:flex;gap:6px;padding:10px;padding-bottom:calc(10px + env(safe-area-
   }
 
   function extractFiles(text) {
-    const re = /FILE:[ \t*`]*([\w./-]+)[ \t*`]*\n+```[\w+-]*\n([\s\S]*?)```/g;
     const out = [];
+    const re = /FILE:[ \t*`]*([\w./-]+)[ \t*`]*\n+```[\w+-]*\n/g;
     let m;
     while ((m = re.exec(text))) {
-      out.push({ name: m[1].replace(/^\/+/, "").replace(/\.\.+/g, "."), content: m[2] });
+      const start = m.index + m[0].length;
+      let end = text.indexOf("\n```", start);
+      if (end === -1) end = text.length;
+      out.push({ name: m[1].replace(/^\/+/, "").replace(/\.\.+/g, "."), content: text.slice(start, end) });
     }
     return out;
   }
