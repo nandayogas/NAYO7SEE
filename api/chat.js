@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
         stream: true,
         stream_options: { include_usage: true },
         messages: [{ role: "system", content: BASE[mode] + owner }, ...messages],
-        max_tokens: 4000,
+        ...(process.env.AI_MAX_TOKENS ? { max_tokens: Number(process.env.AI_MAX_TOKENS) } : {}),
       }),
       signal: AbortSignal.timeout(55000),
     });
